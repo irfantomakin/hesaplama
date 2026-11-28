@@ -41,13 +41,9 @@
     overflow-x: hidden; transition: background-color 0.25s, color 0.25s;
   }
 
-  .toolbar { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
-  .btn {
-    padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border);
-    background: var(--card); color: var(--text-main); font-weight: 800; cursor: pointer;
-    flex: 1; max-width: 220px; transition: all 0.2s; font-family: inherit;
-  }
-  .btn.active { background: var(--filled-bg); color: var(--filled-text); border-color: var(--filled-bg); }
+  .mobile-only-fab { display: none; }
+  .fab-btn.active { background: var(--filled-bg); color: var(--filled-text); border-color: var(--filled-bg); }
+  .fab-divider { display: none; width: 100%; height: 1px; background: var(--border); margin: 2px 0; opacity: 0.7; }
 
   .areas { display: flex; gap: 18px; align-items: flex-start; }
   .area {
@@ -234,10 +230,12 @@
     border-radius: 50%; background: var(--card); border: 2px solid var(--border);
     color: var(--text-main); font-size: 20px; cursor: pointer;
     box-shadow: 0 4px 15px rgba(0,0,0,0.16);
-    display: flex; align-items: center; justify-content: center;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-family: inherit; font-weight: 800;
     transition: transform 0.2s ease, border-color 0.2s ease;
   }
-  .theme-toggle:hover { transform: scale(1.08); border-color: var(--accent); }
+  .theme-toggle:hover { transform: scale(1.06); border-color: var(--accent); }
+  .theme-label { display: none; font-size: 13px; }
 
   /* ÖZEL BİLDİRİM (TOAST) */
   #toast {
@@ -336,8 +334,6 @@
     letter-spacing: 1px; text-transform: uppercase;
   }
 
-  @media (min-width: 901px) { .toolbar { display: none !important; } }
-
   @media (max-width: 900px) {
     .areas { display: block; }
     .area { display: none; }
@@ -355,8 +351,13 @@
       animation: fabPop 0.16s ease-out;
     }
     .fab-menu-toggle { display: flex; }
+    .mobile-only-fab { display: inline-flex; }
+    .fab-divider { display: block; }
     .fab-btn { height: 40px; padding: 0 13px; font-size: 13px; }
-    .theme-toggle { width: 42px; height: 42px; font-size: 18px; }
+    .theme-toggle {
+      width: auto; height: 40px; padding: 0 13px; border-radius: 999px; font-size: 15px;
+    }
+    .theme-label { display: inline; }
     body { padding: 8px 6px 82px 6px; }
     .area { padding: 10px 8px; border-radius: 16px; }
     .row { gap: 4px; padding: 5px 2px; }
@@ -397,19 +398,24 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
       <span>JSON Yükle</span>
     </button>
+    <div class="fab-divider"></div>
+    <button id="tab1" class="fab-btn mobile-only-fab active" type="button">
+      <span>Reklamdan Önce</span>
+    </button>
+    <button id="tab2" class="fab-btn mobile-only-fab" type="button">
+      <span>Reklamdan Sonra</span>
+    </button>
+    <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">
+      <span id="themeIcon">🌙</span>
+      <span id="themeLabel" class="theme-label">Karanlık Mod</span>
+    </button>
   </div>
   <div class="fab-trigger-row">
     <button id="fabMenuToggle" class="fab-menu-toggle" type="button" aria-expanded="false" aria-controls="fabActions" title="Araçlar Menüsü">
       <svg id="fabMenuIconOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg>
       <svg id="fabMenuIconClose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
-    <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">🌙</button>
   </div>
-</div>
-
-<div class="toolbar">
-  <button class="btn active" id="tab1" type="button">Reklamdan Önce</button>
-  <button class="btn" id="tab2" type="button">Reklamdan Sonra</button>
 </div>
 
 <div class="areas">
@@ -540,17 +546,22 @@
     toastTimer = setTimeout(() => { el.classList.remove("show"); }, 2600);
   }
 
+  function applyThemeUI(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    const isDark = theme === "dark";
+    document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
+    document.getElementById("themeLabel").textContent = isDark ? "Aydınlık Mod" : "Karanlık Mod";
+  }
+
   function initTheme() {
     const savedTheme = safeGetStorage(THEME_KEY) || "light";
-    document.documentElement.setAttribute("data-theme", savedTheme);
-    document.getElementById("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+    applyThemeUI(savedTheme);
   }
 
   function toggleTheme() {
     const currentTheme = document.documentElement.getAttribute("data-theme");
     const newTheme = currentTheme === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", newTheme);
-    document.getElementById("themeToggle").textContent = newTheme === "dark" ? "☀️" : "🌙";
+    applyThemeUI(newTheme);
     safeSetStorage(THEME_KEY, newTheme);
   }
 
