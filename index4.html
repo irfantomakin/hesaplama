@@ -344,20 +344,26 @@
       flex-direction: column; align-items: flex-end; gap: 8px;
     }
     .fab-actions {
-      display: none; flex-direction: column; align-items: flex-end; gap: 8px;
+      display: none; flex-direction: column; align-items: stretch; gap: 10px;
+      min-width: 210px;
     }
     .floating-controls.open .fab-actions {
       display: flex;
       animation: fabPop 0.16s ease-out;
     }
-    .fab-menu-toggle { display: flex; }
+    .fab-menu-toggle { display: flex; width: 46px; height: 46px; }
     .mobile-only-fab { display: inline-flex; }
     .fab-divider { display: block; }
-    .fab-btn { height: 40px; padding: 0 13px; font-size: 13px; }
-    .theme-toggle {
-      width: auto; height: 40px; padding: 0 13px; border-radius: 999px; font-size: 15px;
+    .fab-btn {
+      height: 48px; padding: 0 18px; font-size: 15px; gap: 10px;
+      justify-content: flex-start; width: 100%;
     }
-    .theme-label { display: inline; }
+    .fab-btn svg { width: 19px; height: 19px; }
+    .theme-toggle {
+      width: 100%; height: 48px; padding: 0 18px; border-radius: 999px;
+      font-size: 18px; gap: 10px; justify-content: flex-start;
+    }
+    .theme-label { display: inline; font-size: 15px; }
     body { padding: 8px 6px 82px 6px; }
     .area { padding: 10px 8px; border-radius: 16px; }
     .row { gap: 4px; padding: 5px 2px; }
@@ -398,16 +404,16 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
       <span>JSON Yükle</span>
     </button>
+    <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">
+      <span id="themeIcon">🌙</span>
+      <span id="themeLabel" class="theme-label">Karanlık Mod</span>
+    </button>
     <div class="fab-divider"></div>
     <button id="tab1" class="fab-btn mobile-only-fab active" type="button">
       <span>Reklamdan Önce</span>
     </button>
     <button id="tab2" class="fab-btn mobile-only-fab" type="button">
       <span>Reklamdan Sonra</span>
-    </button>
-    <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">
-      <span id="themeIcon">🌙</span>
-      <span id="themeLabel" class="theme-label">Karanlık Mod</span>
     </button>
   </div>
   <div class="fab-trigger-row">
