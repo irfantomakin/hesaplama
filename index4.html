@@ -104,7 +104,15 @@
   .ad-entry-pill .mini-label { color: #000; font-weight: 900; }
   #adEntryVal { font-size: 24px; font-weight: 900; color: #000; font-variant-numeric: tabular-nums; }
 
-  .list { margin-top: 10px; max-height: 52vh; overflow-y: auto; border-top: 1px solid var(--border); }
+  .list { margin-top: 10px; min-height: 44px; max-height: 52vh; overflow-y: auto; border-top: 1px solid var(--border); }
+  .add-row-btn {
+    width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 12px;
+    border: 2px dashed var(--border); background: transparent; color: var(--text-muted);
+    font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+  .add-row-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--pill-bg); }
   .row {
     display: flex; align-items: center; gap: 6px; padding: 6px 4px;
     border-bottom: 1px dashed var(--border); background: var(--row-bg);
@@ -123,18 +131,6 @@
   }
   .drag-handle:active { cursor: grabbing; color: var(--accent); }
   .idx { min-width: 26px; font-size: 13px; font-weight: 800; color: var(--text-muted); text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-  .orig-badge {
-    display: none; align-items: center; justify-content: center;
-    padding: 2px 6px; border-radius: 7px; font-size: 11px; font-weight: 900;
-    font-variant-numeric: tabular-nums; flex-shrink: 0; white-space: nowrap;
-    background: rgba(245, 158, 11, 0.16); color: #b45309;
-    border: 1px solid rgba(245, 158, 11, 0.45);
-  }
-  [data-theme="dark"] .orig-badge {
-    background: rgba(251, 191, 36, 0.18); color: #fbbf24;
-    border-color: rgba(251, 191, 36, 0.45);
-  }
-  .orig-badge.visible { display: inline-flex; }
   .list.drop-target { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
 
   .done-btn {
@@ -429,6 +425,7 @@
       <span id="manualVal1">—:—</span>
     </div>
     <div class="list" id="area1"></div>
+    <button id="addRowBtn1" class="add-row-btn" type="button">+ Haber Ekle</button>
   </div>
 
   <div class="area" data-area="2">
@@ -463,6 +460,7 @@
       <span id="manualVal2">—:—</span>
     </div>
     <div class="list" id="area2"></div>
+    <button id="addRowBtn2" class="add-row-btn" type="button">+ Haber Ekle</button>
   </div>
 </div>
 
@@ -573,9 +571,29 @@
   }
 
   function applyAreaItems(areaId, items, legacyList) {
-    const targetLen = Array.isArray(items) ? items.length : (Array.isArray(legacyList) ? legacyList.length : 0);
-    if (targetLen > 0) ensureAreaRowCount(areaId, targetLen);
+    let normalized = [];
+    if (Array.isArray(items)) {
+      normalized = items.map(it => (it && typeof it === "object") ? it : { title: "", time: "", done: false, origNum: null });
+    } else if (Array.isArray(legacyList)) {
+      normalized = legacyList.map(t => ({ title: "", time: t ? String(t) : "", done: false, origNum: null }));
+    }
+
+    // Sondaki gereksiz boş satırları temizle (en az 1 satır kalsın veya tamamen boşsa mevcut düzen korunsun)
+    let lastNonEmpty = -1;
+    normalized.forEach((it, idx) => {
+      if ((it.title && it.title.trim() !== "") || (it.time && String(it.time).trim() !== "")) {
+        lastNonEmpty = idx;
+      }
+    });
+    if (lastNonEmpty >= 0) {
+      normalized = normalized.slice(0, lastNonEmpty + 1);
+    } else if (normalized.length > 0) {
+      normalized = normalized.slice(0, 1);
+    }
+
+    setAreaRowCount(areaId, Math.max(1, normalized.length));
     const rows = document.querySelectorAll(`#${areaId} .row`);
+    items = normalized;
     rows.forEach((row, i) => {
       const titleInp = row.querySelector(".title-input");
       const timeInp = row.querySelector(".time-input");
@@ -879,9 +897,8 @@
   }
 
   function updateRowNumberUI(row, currentPos, isArea2, assignOrigIfMissing) {
-    row.querySelector(".idx").textContent = `${currentPos}.`;
+    const idxEl = row.querySelector(".idx");
     const filled = isRowFilled(row);
-    const badge = row.querySelector(".orig-badge");
     const moveBtn = row.querySelector(".move-btn");
 
     if (moveBtn) {
@@ -890,9 +907,7 @@
 
     if (!filled) {
       delete row.dataset.origNum;
-      badge.textContent = "";
-      badge.classList.remove("visible");
-      badge.removeAttribute("title");
+      idxEl.textContent = `${currentPos}.`;
       return;
     }
 
@@ -900,16 +915,8 @@
       row.dataset.origNum = String(currentPos);
     }
 
-    const origNum = row.dataset.origNum ? parseInt(row.dataset.origNum, 10) : null;
-    if (origNum && origNum !== currentPos) {
-      badge.textContent = `#${origNum}`;
-      badge.title = `Orijinal sıra: #${origNum} → Yeni sıra: ${currentPos}`;
-      badge.classList.add("visible");
-    } else {
-      badge.textContent = "";
-      badge.classList.remove("visible");
-      badge.removeAttribute("title");
-    }
+    const displayNum = row.dataset.origNum ? parseInt(row.dataset.origNum, 10) : currentPos;
+    idxEl.textContent = `${displayNum}.`;
   }
 
   function reindexAllAreas(assignOrigIfMissing = false) {
@@ -934,16 +941,30 @@
     allTimeInputs = Array.from(document.querySelectorAll(".time-input"));
   }
 
+  function insertRowAtTopOfArea2(row) {
+    const area2 = document.getElementById("area2");
+    const firstRow2 = area2.querySelector(".row");
+    if (firstRow2 && firstRow2 !== row) {
+      area2.insertBefore(row, firstRow2);
+    } else if (!firstRow2) {
+      area2.appendChild(row);
+    }
+    area2.scrollTop = 0;
+
+    // 2. blokta tek başına boş satır varsa temizle
+    const rows2 = Array.from(area2.querySelectorAll(".row"));
+    if (rows2.length > 1 && !isRowFilled(rows2[rows2.length - 1])) {
+      rows2[rows2.length - 1].remove();
+    }
+  }
+
   function moveRowToOtherArea(row) {
     const area1 = document.getElementById("area1");
     const area2 = document.getElementById("area2");
     const fromArea2 = row.parentElement === area2;
 
-    // Taşımadan önce orijinal numarası yoksa mevcut sırasını kilitle
-    if (isRowFilled(row) && !row.dataset.origNum) {
-      const idxText = row.querySelector(".idx").textContent.replace(/\D/g, "");
-      if (idxText) row.dataset.origNum = idxText;
-    }
+    // Taşımadan önce tüm dolu haberlerin orijinal numaralarını kilitle
+    reindexAllAreas(true);
 
     if (fromArea2) {
       // Reklamdan Önce'deki son dolu haberin hemen sonrasına yerleştir
@@ -954,22 +975,11 @@
       } else {
         area1.appendChild(row);
       }
-      if (area2.querySelectorAll(".row").length < 8) {
-        appendRowToArea(area2, 1);
-      }
       showToast("Haber Reklamdan Önce'ye alındı", "ok");
     } else {
-      // Reklamdan Sonra'nın başına yerleştir
-      const firstRow2 = area2.querySelector(".row");
-      if (firstRow2) {
-        area2.insertBefore(row, firstRow2);
-      } else {
-        area2.appendChild(row);
-      }
-      if (area1.querySelectorAll(".row").length < 20) {
-        appendRowToArea(area1, 1);
-      }
-      showToast("Haber Reklamdan Sonra'ya gönderildi", "ok");
+      // İkinci bloğa yollanan haber her zaman ilk haber olur
+      insertRowAtTopOfArea2(row);
+      showToast("Haber Reklamdan Sonra'nın ilk sırasına eklendi", "ok");
     }
 
     reindexAllAreas(false);
@@ -980,8 +990,11 @@
 
   /* ÇEVRİMDIŞI, MASAÜSTÜ + MOBİL VE BÖLÜMLER ARASI SÜRÜKLE-BIRAK */
   function initCrossListDragSort() {
-    const lists = [document.getElementById("area1"), document.getElementById("area2")];
+    const area1 = document.getElementById("area1");
+    const area2 = document.getElementById("area2");
+    const lists = [area1, area2];
     let draggingRow = null;
+    let startList = null;
     let activePointerId = null;
 
     function getTargetList(clientX, clientY) {
@@ -1004,6 +1017,19 @@
 
       lists.forEach(l => l.classList.toggle("drop-target", l === targetList && l !== draggingRow.parentElement));
 
+      // 1. bloktan 2. bloğa sürüklenen haber her zaman 2. bloğun ilk haberi olur
+      if (startList === area1 && targetList === area2) {
+        const firstRow2 = area2.querySelector(".row");
+        if (firstRow2 && firstRow2 !== draggingRow) {
+          area2.insertBefore(draggingRow, firstRow2);
+        } else if (!firstRow2) {
+          area2.appendChild(draggingRow);
+        }
+        area2.scrollTop = 0;
+        reindexAllAreas(false);
+        return;
+      }
+
       const siblings = Array.from(targetList.querySelectorAll(".row:not(.dragging)"));
       const nextSibling = siblings.find(sib => {
         const rect = sib.getBoundingClientRect();
@@ -1020,13 +1046,21 @@
 
     function finishDrag(e) {
       if (!draggingRow || (e && e.pointerId !== activePointerId)) return;
+      const movedToArea2 = startList === area1 && draggingRow.parentElement === area2;
+      const movedRow = draggingRow;
+
       draggingRow.classList.remove("dragging");
       lists.forEach(l => l.classList.remove("drop-target"));
       draggingRow = null;
+      startList = null;
       activePointerId = null;
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", finishDrag);
       window.removeEventListener("pointercancel", finishDrag);
+
+      if (movedToArea2) {
+        insertRowAtTopOfArea2(movedRow);
+      }
 
       reindexAllAreas(false);
       refreshAllTimeInputs();
@@ -1046,6 +1080,7 @@
 
         e.preventDefault();
         draggingRow = row;
+        startList = listEl;
         activePointerId = e.pointerId;
         draggingRow.classList.add("dragging");
 
@@ -1062,7 +1097,6 @@
     row.innerHTML = `
       <div class="drag-handle" title="Sırayı değiştirmek için sürükleyin">⋮⋮</div>
       <div class="idx">${indexNum}.</div>
-      <span class="orig-badge"></span>
       <button class="done-btn" type="button" tabindex="-1" aria-pressed="false" title="Yayına girdi / bitti">✓</button>
       <input class="title-input" type="text" placeholder="Haber başlığı...">
       <input class="time-input" placeholder="00:00" inputmode="numeric">
@@ -1133,6 +1167,15 @@
     });
 
     clearBtn.addEventListener("click", () => {
+      const parentList = row.parentElement;
+      if (!isRowFilled(row) && parentList && parentList.querySelectorAll(".row").length > 1) {
+        row.remove();
+        reindexAllAreas(false);
+        refreshAllTimeInputs();
+        calculateTotals();
+        saveData();
+        return;
+      }
       titleInp.value = "";
       timeInp.value = "";
       delete row.dataset.origNum;
@@ -1154,6 +1197,31 @@
       appendRowToArea(container, current);
     }
     refreshAllTimeInputs();
+  }
+
+  function setAreaRowCount(areaId, exactCount) {
+    const container = document.getElementById(areaId);
+    ensureAreaRowCount(areaId, exactCount);
+    const rows = Array.from(container.querySelectorAll(".row"));
+    for (let i = rows.length - 1; i >= exactCount; i--) {
+      rows[i].remove();
+    }
+    refreshAllTimeInputs();
+  }
+
+  function addNewRowToArea(areaId) {
+    const container = document.getElementById(areaId);
+    const count = container.querySelectorAll(".row").length;
+    appendRowToArea(container, count + 1);
+    reindexAllAreas(false);
+    refreshAllTimeInputs();
+    const rows = container.querySelectorAll(".row");
+    const lastRow = rows[rows.length - 1];
+    if (lastRow) {
+      lastRow.querySelector(".title-input").focus();
+      container.scrollTop = container.scrollHeight;
+    }
+    saveData();
   }
 
   function createAreaInputs(id, count) {
@@ -1204,6 +1272,8 @@
     document.getElementById("manual1").value = "";
     document.getElementById("manual2").value = "";
     document.getElementById("adDuration").value = "";
+    setAreaRowCount("area1", 1);
+    setAreaRowCount("area2", 1);
     document.querySelectorAll(".row").forEach(row => {
       row.querySelector(".title-input").value = "";
       const timeInp = row.querySelector(".time-input");
@@ -1595,19 +1665,14 @@
   }
 
   function writeTitlesToArea(areaId, entries, keepTimes) {
-    ensureAreaRowCount(areaId, entries.length);
+    setAreaRowCount(areaId, entries.length);
     const rows = document.querySelectorAll(`#${areaId} .row`);
     rows.forEach((row, idx) => {
       const titleInp = row.querySelector(".title-input");
       const timeInp = row.querySelector(".time-input");
       const doneBtn = row.querySelector(".done-btn");
-      if (idx < entries.length) {
-        titleInp.value = entries[idx].title;
-        row.dataset.origNum = String(entries[idx].num);
-      } else {
-        titleInp.value = "";
-        delete row.dataset.origNum;
-      }
+      titleInp.value = entries[idx].title;
+      row.dataset.origNum = String(entries[idx].num);
       if (!keepTimes) {
         timeInp.value = "";
         updateFilledState(timeInp);
@@ -1735,6 +1800,8 @@
 
   document.getElementById("tab1").addEventListener("click", () => setActiveTab(1, true));
   document.getElementById("tab2").addEventListener("click", () => setActiveTab(2, true));
+  document.getElementById("addRowBtn1").addEventListener("click", () => addNewRowToArea("area1"));
+  document.getElementById("addRowBtn2").addEventListener("click", () => addNewRowToArea("area2"));
 
   document.getElementById("jsonFileInput").addEventListener("change", function(e) {
     const file = e.target.files && e.target.files[0];
@@ -1813,8 +1880,8 @@
 
   /* BAŞLATMA */
   initTheme();
-  createAreaInputs("area1", 20);
-  createAreaInputs("area2", 8);
+  createAreaInputs("area1", 3);
+  createAreaInputs("area2", 2);
   initCrossListDragSort();
   refreshAllTimeInputs();
   loadData();
