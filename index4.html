@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Tomakin Süre Hesaplama</title>
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M32 20v13l9 6' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+<style>
+  /* TEMA DEĞİŞKENLERİ */
+  :root {
+    --bg: #f0f2f5; --card: #ffffff; --border: #e2e8f0; --danger: #ef4444;
+    --success: #1b5e20; --accent: #2563eb; --dark: #2b2b2b; --text-muted: #64748b;
+    --text-main: #0f172a; --input-bg: #ffffff;
+    --filled-bg: #2b2b2b; --filled-text: #ffffff;
+    --pill-bg: #f8fafc; --row-bg: #ffffff;
+    --fs-btn-bg: rgba(0,0,0,0.06);
+    --done-bg: #f1f5f9;
+    --drag-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+    --modal-backdrop: rgba(15, 23, 42, 0.55);
+  }
+
+  [data-theme="dark"] {
+    --bg: #0f172a; --card: #1e293b; --border: #334155; --danger: #f87171;
+    --success: #4ade80; --accent: #3b82f6; --dark: #f8fafc; --text-muted: #94a3b8;
+    --text-main: #f8fafc; --input-bg: #0f172a;
+    --filled-bg: #3b82f6; --filled-text: #ffffff;
+    --pill-bg: #0f172a; --row-bg: #1e293b;
+    --fs-btn-bg: rgba(255,255,255,0.1);
+    --done-bg: #172033;
+    --drag-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    --modal-backdrop: rgba(2, 6, 23, 0.72);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px 12px 86px 12px; background: var(--bg); color: var(--text-main);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    max-width: 1220px; margin-inline: auto;
+    overflow-x: hidden; transition: background-color 0.25s, color 0.25s;
+  }
+
+  .toolbar { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .btn {
+    padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text-main); font-weight: 800; cursor: pointer;
+    flex: 1; max-width: 220px; transition: all 0.2s; font-family: inherit;
+  }
+  .btn.active { background: var(--filled-bg); color: var(--filled-text); border-color: var(--filled-bg); }
+
+  .areas { display: flex; gap: 18px; align-items: flex-start; }
+  .area {
+    flex: 1; min-width: 0; background: var(--card); border-radius: 20px; padding: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.04); display: flex; flex-direction: column;
+    transition: background-color 0.25s;
+  }
+
+  .area-heading {
+    font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--text-muted); margin: 0 0 10px 4px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .done-counter {
+    font-size: 12px; font-weight: 800; color: var(--success);
+    background: rgba(27, 94, 32, 0.1); padding: 2px 8px; border-radius: 999px;
+  }
+  [data-theme="dark"] .done-counter { background: rgba(74, 222, 128, 0.14); }
+  .done-counter:empty { display: none; }
+
+  .titlebar { display: flex; gap: 10px; margin-bottom: 12px; }
+  .total-mini, .comment-pill {
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 10px 14px; border-radius: 16px; background: var(--pill-bg);
+    border: 2px solid var(--border); transition: all 0.25s;
+  }
+  .comment-pill { flex: 1; border-width: 4px; position: relative; align-items: center; min-width: 0; }
+
+  .status-ok { border-color: var(--success) !important; color: var(--success) !important; }
+  .status-bad { border-color: var(--danger) !important; color: var(--danger) !important; }
+
+  .mini-label {
+    font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;
+    margin-bottom: 2px; letter-spacing: 0.5px; line-height: 1.1; white-space: nowrap;
+  }
+
+  .tvalue { font-size: 26px; font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; }
+  #commentVal1, #commentVal2 { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  #manualVal1, #manualVal2 { font-size: 46px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+
+  .manual-input {
+    width: 100%; padding: 11px; font-size: 22px; font-weight: 800; border-radius: 14px;
+    border: 2px solid var(--border); background: var(--input-bg); color: var(--text-main);
+    text-align: center; margin-bottom: 8px; font-variant-numeric: tabular-nums;
+    transition: all 0.25s; font-family: inherit;
+  }
+  .manual-input:focus { outline: none; border-color: var(--accent); }
+
+  .ad-row { display: flex; gap: 10px; margin-bottom: 8px; }
+  .ad-input { border: 2px dashed var(--accent); color: var(--accent); margin-bottom: 0; flex: 1; min-width: 0; }
+  .ad-entry-pill {
+    margin: 0; flex: 1; border: 3px solid #eab308; justify-content: center; align-items: center;
+    background: #fde047; border-radius: 14px; min-width: 0;
+  }
+  .ad-entry-pill .mini-label { color: #000; font-weight: 900; }
+  #adEntryVal { font-size: 24px; font-weight: 900; color: #000; font-variant-numeric: tabular-nums; }
+
+  .list { margin-top: 10px; max-height: 52vh; overflow-y: auto; border-top: 1px solid var(--border); }
+  .row {
+    display: flex; align-items: center; gap: 6px; padding: 6px 4px;
+    border-bottom: 1px dashed var(--border); background: var(--row-bg);
+    transition: background-color 0.2s, opacity 0.2s;
+  }
+  .row.dragging {
+    opacity: 0.92; background: var(--pill-bg); box-shadow: var(--drag-shadow);
+    border-radius: 10px; position: relative; z-index: 10;
+  }
+  .row.done { background: var(--done-bg); opacity: 0.6; }
+  .row.done .title-input, .row.done .time-input { text-decoration: line-through; }
+
+  .drag-handle {
+    cursor: grab; color: var(--text-muted); font-size: 18px; padding: 4px 3px;
+    user-select: none; touch-action: none; flex-shrink: 0; line-height: 1;
+  }
+  .drag-handle:active { cursor: grabbing; color: var(--accent); }
+  .idx { min-width: 26px; font-size: 13px; font-weight: 800; color: var(--text-muted); text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .orig-badge {
+    display: none; align-items: center; justify-content: center;
+    padding: 2px 6px; border-radius: 7px; font-size: 11px; font-weight: 900;
+    font-variant-numeric: tabular-nums; flex-shrink: 0; white-space: nowrap;
+    background: rgba(245, 158, 11, 0.16); color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+  }
+  [data-theme="dark"] .orig-badge {
+    background: rgba(251, 191, 36, 0.18); color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.45);
+  }
+  .orig-badge.visible { display: inline-flex; }
+  .list.drop-target { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
+
+  .done-btn {
+    width: 34px; height: 34px; border-radius: 9px; border: 2px solid var(--border);
+    background: var(--input-bg); color: transparent; font-size: 16px; font-weight: 900;
+    cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; padding: 0;
+  }
+  .done-btn:hover { border-color: var(--success); }
+  .row.done .done-btn {
+    background: var(--success); border-color: var(--success); color: #ffffff;
+  }
+  [data-theme="dark"] .row.done .done-btn { color: #0f172a; }
+
+  .title-input {
+    flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--input-bg); color: var(--text-main);
+    font-size: 14px; font-weight: 600; font-family: inherit;
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+  .title-input:focus { outline: none; border-color: var(--accent); }
+  .title-input::placeholder { color: var(--text-muted); opacity: 0.7; font-weight: 500; }
+
+  .time-input {
+    width: 82px; flex-shrink: 0; padding: 8px 6px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--input-bg); color: var(--text-main);
+    font-size: 17px; font-weight: 800; text-align: center; font-family: inherit;
+    transition: background 0.2s, color 0.2s, border-color 0.2s; font-variant-numeric: tabular-nums;
+  }
+  .time-input:focus { outline: none; border-color: var(--accent); }
+  .time-input.filled { background: var(--filled-bg) !important; color: var(--filled-text) !important; border-color: var(--filled-bg) !important; }
+  .row.done .time-input.filled { background: var(--text-muted) !important; border-color: var(--text-muted) !important; }
+
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--input-bg); color: var(--text-muted); font-weight: 900; cursor: pointer;
+    flex-shrink: 0; transition: all 0.2s; display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { border-color: var(--danger); color: var(--danger); }
+  .move-btn {
+    width: 30px; height: 34px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--input-bg); color: var(--text-muted); font-size: 14px; font-weight: 900;
+    cursor: pointer; flex-shrink: 0; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .move-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .fs-btn {
+    position: absolute; top: 10px; right: 10px;
+    width: 36px; height: 36px; border-radius: 10px; border: none;
+    background: var(--fs-btn-bg); color: inherit; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s; opacity: 0.65;
+  }
+  .fs-btn:hover { background: rgba(128,128,128,0.25); opacity: 1; }
+  .fs-btn svg { width: 19px; height: 19px; }
+
+  /* YÜZEN KONTROLLER */
+  .floating-controls {
+    position: fixed; bottom: 18px; right: 18px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+    z-index: 999;
+  }
+  .fab-btn {
+    height: 44px; padding: 0 14px;
+    border-radius: 999px; background: var(--card); border: 2px solid var(--border);
+    color: var(--text-main); font-family: inherit; font-size: 13px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.16);
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+  .fab-btn:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .fab-btn.danger-btn { color: var(--danger); }
+  .fab-btn.danger-btn:hover { border-color: var(--danger); }
+  .fab-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .theme-toggle {
+    width: 44px; height: 44px; padding: 0;
+    border-radius: 50%; background: var(--card); border: 2px solid var(--border);
+    color: var(--text-main); font-size: 20px; cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.16);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .theme-toggle:hover { transform: scale(1.08); border-color: var(--accent); }
+
+  /* ÖZEL BİLDİRİM (TOAST) */
+  #toast {
+    position: fixed; top: 18px; left: 50%;
+    transform: translate(-50%, -20px);
+    padding: 12px 20px; border-radius: 12px;
+    background: var(--card); color: var(--text-main);
+    border: 2px solid var(--border);
+    font-size: 14px; font-weight: 800;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.22);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 100001;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.ok { border-color: var(--success); color: var(--success); }
+  #toast.err { border-color: var(--danger); color: var(--danger); }
+
+  /* SIFIRLAMA ONAY MODALI */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: var(--modal-backdrop);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    z-index: 100000;
+  }
+  .modal-backdrop.hidden { display: none !important; }
+  .modal-card {
+    width: 100%; max-width: 400px; background: var(--card); color: var(--text-main);
+    border: 1px solid var(--border); border-radius: 20px; padding: 22px;
+    box-shadow: 0 20px 45px rgba(0,0,0,0.3);
+  }
+  .modal-title { margin: 0 0 8px 0; font-size: 18px; font-weight: 900; }
+  .modal-desc { margin: 0 0 18px 0; font-size: 14px; color: var(--text-muted); line-height: 1.45; }
+  .modal-actions { display: flex; flex-direction: column; gap: 8px; }
+  .modal-btn {
+    width: 100%; padding: 12px 16px; border-radius: 12px; border: 2px solid var(--border);
+    background: var(--pill-bg); color: var(--text-main); font-family: inherit;
+    font-size: 14px; font-weight: 800; cursor: pointer; transition: all 0.2s;
+  }
+  .modal-btn:hover { border-color: var(--accent); }
+  .modal-btn.danger { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+  .modal-btn.danger:hover { opacity: 0.92; }
+
+  .excel-preview {
+    max-height: 180px; overflow-y: auto; margin: 0 0 14px 0; padding: 10px 12px;
+    border-radius: 12px; background: var(--pill-bg); border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.5;
+  }
+  .excel-preview-item {
+    display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--border);
+  }
+  .excel-preview-item:last-child { border-bottom: none; }
+  .excel-preview-num { font-weight: 900; color: var(--accent); min-width: 24px; text-align: right; flex-shrink: 0; }
+  .excel-preview-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .excel-preview-sep {
+    text-align: center; font-size: 11px; font-weight: 900; color: #b45309;
+    background: #fef3c7; border-radius: 6px; padding: 2px 6px; margin: 4px 0;
+  }
+  .modal-check {
+    display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;
+    color: var(--text-main); margin: 0 0 14px 0; cursor: pointer; user-select: none;
+  }
+  .modal-check input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .modal-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  .modal-btn.primary:hover { opacity: 0.92; }
+  .fab-btn.excel-btn { color: var(--success); }
+  .fab-btn.excel-btn:hover { border-color: var(--success); }
+
+  /* TAM EKRAN SAYACI */
+  #fsOverlay {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: #1e293b; z-index: 99999;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    transition: background-color 0.3s ease;
+  }
+  #fsOverlay.hidden { display: none !important; }
+  #fsOverlay.ok { background-color: #1b5e20; }
+  #fsOverlay.bad { background-color: #ef4444; }
+
+  #fsTime {
+    font-size: clamp(72px, 22vw, 360px); font-weight: 900; color: #fff;
+    font-variant-numeric: tabular-nums; line-height: 1; text-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  }
+
+  .fs-close {
+    position: absolute; background: rgba(0,0,0,0.25); border: 2px solid rgba(255,255,255,0.3);
+    color: #fff; cursor: pointer; font-weight: 800; transition: all 0.2s; font-family: inherit;
+  }
+  .fs-close:hover { background: rgba(0,0,0,0.5); border-color: #fff; }
+  .fs-close.top-right {
+    top: 25px; right: 25px; width: 50px; height: 50px; border-radius: 50%;
+    font-size: 24px; display: flex; align-items: center; justify-content: center;
+  }
+  .fs-close.bottom-center {
+    bottom: 50px; padding: 16px 36px; border-radius: 16px; font-size: 18px;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  @media (min-width: 901px) { .toolbar { display: none !important; } }
+
+  @media (max-width: 900px) {
+    .areas { display: block; }
+    .area { display: none; }
+    .area.active { display: flex; }
+    #fsTime { font-size: 28vw; }
+    .floating-controls { bottom: 12px; right: 12px; left: 12px; gap: 6px; }
+    .fab-btn { height: 40px; padding: 0 11px; font-size: 12px; }
+    .theme-toggle { width: 40px; height: 40px; font-size: 18px; }
+    .time-input { width: 74px; font-size: 16px; }
+    .title-input { font-size: 13px; padding: 8px; }
+    #manualVal1, #manualVal2 { font-size: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none" />
+<input type="file" id="excelFileInput" accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none" />
+
+<div class="floating-controls">
+  <button id="resetBtn" class="fab-btn danger-btn" type="button" title="Bülteni veya bitti tiklerini sıfırla">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+    <span>Sıfırla</span>
+  </button>
+  <button id="excelBtn" class="fab-btn excel-btn" type="button" title="Excel (.xlsx / .csv) dosyasından numaralı haber başlıklarını al">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+    <span>Excel Yükle</span>
+  </button>
+  <button id="exportBtn" class="fab-btn" type="button" title="Süreleri JSON dosyası olarak indir">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span>JSON İndir</span>
+  </button>
+  <button id="importBtn" class="fab-btn" type="button" title="Başka bilgisayardan alınan JSON dosyasını yükle">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <span>JSON Yükle</span>
+  </button>
+  <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">🌙</button>
+</div>
+
+<div class="toolbar">
+  <button class="btn active" id="tab1" type="button">Reklamdan Önce</button>
+  <button class="btn" id="tab2" type="button">Reklamdan Sonra</button>
+</div>
+
+<div class="areas">
+  <div class="area active" data-area="1">
+    <div class="area-heading">
+      <span>Reklamdan Önce</span>
+      <span id="doneCount1" class="done-counter"></span>
+    </div>
+    <div class="titlebar">
+      <div class="total-mini">
+        <div class="mini-label">Kalan Toplam</div>
+        <span id="total1" class="tvalue">—:—</span>
+      </div>
+      <div class="comment-pill" id="pill1">
+        <div class="mini-label">Tahmini Bitiş</div>
+        <span id="commentVal1">—:—</span>
+      </div>
+    </div>
+    <input id="manual1" class="manual-input" placeholder="HEDEF SAAT" inputmode="numeric">
+    <div class="comment-pill" id="manualPill1" style="text-align:center;">
+      <button id="fsBtn1" class="fs-btn" type="button" title="Harici Pencerede Aç">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+      </button>
+      <span id="manualVal1">—:—</span>
+    </div>
+    <div class="list" id="area1"></div>
+  </div>
+
+  <div class="area" data-area="2">
+    <div class="area-heading">
+      <span>Reklamdan Sonra</span>
+      <span id="doneCount2" class="done-counter"></span>
+    </div>
+    <div class="titlebar">
+      <div class="total-mini">
+        <div class="mini-label">Kalan Toplam</div>
+        <span id="total2" class="tvalue">—:—</span>
+      </div>
+      <div class="comment-pill" id="pill2">
+        <div class="mini-label">Tahmini Bitiş</div>
+        <span id="commentVal2">—:—</span>
+      </div>
+    </div>
+
+    <div class="ad-row">
+      <input id="adDuration" class="manual-input ad-input" placeholder="REKLAM?" inputmode="numeric">
+      <div class="comment-pill ad-entry-pill" id="adEntryPill">
+        <div class="mini-label">REKLAMA GİRİŞ</div>
+        <span id="adEntryVal">—:—</span>
+      </div>
+    </div>
+
+    <input id="manual2" class="manual-input" placeholder="HEDEF SAAT" inputmode="numeric">
+    <div class="comment-pill" id="manualPill2" style="text-align:center;">
+      <button id="fsBtn2" class="fs-btn" type="button" title="Harici Pencerede Aç">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+      </button>
+      <span id="manualVal2">—:—</span>
+    </div>
+    <div class="list" id="area2"></div>
+  </div>
+</div>
+
+<!-- SIFIRLAMA MODALI -->
+<div id="resetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+  <div class="modal-card">
+    <h3 id="resetModalTitle" class="modal-title">Bülteni Sıfırla</h3>
+    <p class="modal-desc">Hangi verileri temizlemek istiyorsunuz?</p>
+    <div class="modal-actions">
+      <button id="resetDoneOnlyBtn" class="modal-btn" type="button">Sadece "Bitti" Tiklerini Kaldır</button>
+      <button id="rebaseNumbersBtn" class="modal-btn" type="button">Mevcut Sırayı Yeni Numara Yap</button>
+      <button id="resetAllBtn" class="modal-btn danger" type="button">Tüm Bülteni Temizle</button>
+      <button id="resetCancelBtn" class="modal-btn" type="button">Vazgeç</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXCEL AKTARIM MODALI -->
+<div id="excelModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="excelModalTitle">
+  <div class="modal-card">
+    <h3 id="excelModalTitle" class="modal-title">Excel'den Haber Başlıkları</h3>
+    <p id="excelModalDesc" class="modal-desc"></p>
+    <div id="excelPreviewList" class="excel-preview"></div>
+    <label class="modal-check">
+      <input type="checkbox" id="excelKeepTimes" checked />
+      <span>Mevcut süreleri koru (sadece başlıkları yaz)</span>
+    </label>
+    <div class="modal-actions">
+      <button id="excelApplyAutoBtn" class="modal-btn primary" type="button">Reklam Satırına Göre Otomatik Dağıt</button>
+      <button id="excelApplyArea1Btn" class="modal-btn" type="button">Reklamdan Önce'ye Aktar</button>
+      <button id="excelApplyArea2Btn" class="modal-btn" type="button">Reklamdan Sonra'ya Aktar</button>
+      <button id="excelCancelBtn" class="modal-btn" type="button">Vazgeç</button>
+    </div>
+  </div>
+</div>
+
+<div id="fsOverlay" class="hidden">
+  <button id="fsCloseTop" class="fs-close top-right" type="button">✕</button>
+  <div id="fsTime">—:—</div>
+  <button id="fsCloseBottom" class="fs-close bottom-center" type="button">Tam Ekranı Kapat</button>
+</div>
+
+<script>
+  const STORAGE_KEY = "TimerApp_ROCK_SOLID_V5";
+  const LEGACY_STORAGE_KEY = "TimerApp_ROCK_SOLID_V4";
+  const THEME_KEY = "TimerApp_Theme";
+
+  let toastTimer = null;
+  let currentFsArea = null;
+  let popupWin = null;
+  let allTimeInputs = [];
+
+  function safeGetStorage(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function safeSetStorage(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) {}
+  }
+
+  function showToast(msg, type = "ok") {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.className = `show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.classList.remove("show"); }, 2600);
+  }
+
+  function initTheme() {
+    const savedTheme = safeGetStorage(THEME_KEY) || "light";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    document.getElementById("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+  }
+
+  function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute("data-theme");
+    const newTheme = currentTheme === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", newTheme);
+    document.getElementById("themeToggle").textContent = newTheme === "dark" ? "☀️" : "🌙";
+    safeSetStorage(THEME_KEY, newTheme);
+  }
+
+  function collectAreaItems(areaId) {
+    return Array.from(document.querySelectorAll(`#${areaId} .row`)).map(row => ({
+      title: row.querySelector(".title-input").value,
+      time: row.querySelector(".time-input").value,
+      done: row.classList.contains("done"),
+      origNum: row.dataset.origNum ? parseInt(row.dataset.origNum, 10) : null
+    }));
+  }
+
+  function collectData() {
+    const items1 = collectAreaItems("area1");
+    const items2 = collectAreaItems("area2");
+    return {
+      app: "Tomakin Sure Hesaplama",
+      version: 5,
+      exportedAt: new Date().toISOString(),
+      activeTab: document.getElementById("tab2").classList.contains("active") ? 2 : 1,
+      m1: document.getElementById("manual1").value,
+      m2: document.getElementById("manual2").value,
+      adDur: document.getElementById("adDuration").value,
+      items1,
+      items2,
+      list1: items1.map(it => it.time),
+      list2: items2.map(it => it.time)
+    };
+  }
+
+  function applyAreaItems(areaId, items, legacyList) {
+    const targetLen = Array.isArray(items) ? items.length : (Array.isArray(legacyList) ? legacyList.length : 0);
+    if (targetLen > 0) ensureAreaRowCount(areaId, targetLen);
+    const rows = document.querySelectorAll(`#${areaId} .row`);
+    rows.forEach((row, i) => {
+      const titleInp = row.querySelector(".title-input");
+      const timeInp = row.querySelector(".time-input");
+      const doneBtn = row.querySelector(".done-btn");
+
+      if (Array.isArray(items) && items[i] && typeof items[i] === "object") {
+        titleInp.value = typeof items[i].title === "string" ? items[i].title : "";
+        timeInp.value = items[i].time ? autoFormatMMSS(String(items[i].time)) : "";
+        setRowDone(row, doneBtn, Boolean(items[i].done));
+        if (items[i].origNum) row.dataset.origNum = String(items[i].origNum);
+        else delete row.dataset.origNum;
+      } else {
+        titleInp.value = "";
+        timeInp.value = (Array.isArray(legacyList) && legacyList[i]) ? autoFormatMMSS(String(legacyList[i])) : "";
+        setRowDone(row, doneBtn, false);
+        delete row.dataset.origNum;
+      }
+      updateFilledState(timeInp);
+    });
+  }
+
+  function applyData(data) {
+    if (!data || typeof data !== "object") throw new Error("Geçersiz veri");
+
+    if (data.activeTab === 2) { setActiveTab(2, false); }
+    else { setActiveTab(1, false); }
+
+    document.getElementById("manual1").value = data.m1 || "";
+    document.getElementById("manual2").value = data.m2 || "";
+    document.getElementById("adDuration").value = data.adDur ? autoFormatMMSS(String(data.adDur)) : "";
+
+    applyAreaItems("area1", data.items1, data.list1);
+    applyAreaItems("area2", data.items2, data.list2);
+
+    reindexAllAreas(true);
+    refreshAllTimeInputs();
+    calculateTotals();
+  }
+
+  function saveData() {
+    safeSetStorage(STORAGE_KEY, JSON.stringify(collectData()));
+  }
+
+  function loadData() {
+    const raw = safeGetStorage(STORAGE_KEY) || safeGetStorage(LEGACY_STORAGE_KEY);
+    if (!raw) return;
+    try {
+      applyData(JSON.parse(raw));
+    } catch (e) {
+      console.error("Kayıt okuma hatası", e);
+    }
+  }
+
+  function exportJSON() {
+    const data = collectData();
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+    const filename = `tomakin-sureler-${stamp}.json`;
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast(`JSON indirildi: ${filename}`, "ok");
+  }
+
+  function toSecondsMMSS(v) {
+    if (!v || !v.includes(":")) return 0;
+    const [m, s] = v.split(":");
+    return (parseInt(m, 10) || 0) * 60 + (parseInt(s, 10) || 0);
+  }
+
+  function fromSecondsMMSS(sec) {
+    sec = Math.max(0, Math.round(sec));
+    return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  }
+
+  function formatSignedDiff(diffSec) {
+    const absText = fromSecondsMMSS(Math.abs(diffSec));
+    if (diffSec > 0) return `+${absText}`;
+    if (diffSec < 0) return `-${absText}`;
+    return "00:00";
+  }
+
+  function secondsToHMS(sec) {
+    sec = ((Math.round(sec) % 86400) + 86400) % 86400;
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function autoFormatMMSS(v) {
+    v = String(v).replace(/\D/g, "");
+    if (!v) return "";
+    let m = v.length > 2 ? (parseInt(v.slice(0, -2), 10) || 0) : 0;
+    let s = parseInt(v.slice(-2), 10) || 0;
+    m += Math.floor(s / 60);
+    s = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function formatTargetTime(v) {
+    v = String(v).replace(/\D/g, "");
+    if (v.length >= 6) return `${v.slice(0, 2)}:${v.slice(2, 4)}:${v.slice(4, 6)}`;
+    if (v.length >= 4) return `${v.slice(0, 2)}:${v.slice(2, 4)}:00`;
+    if (v.length >= 2) return `${v.padStart(2, "0")}:00:00`;
+    return v;
+  }
+
+  function resolveTargetSeconds(rawDigits, nowS) {
+    const hh = parseInt(rawDigits.slice(0, 2), 10) || 0;
+    const mm = parseInt(rawDigits.slice(2, 4), 10) || 0;
+    const ss = rawDigits.length >= 6 ? (parseInt(rawDigits.slice(4, 6), 10) || 0) : 0;
+    let targetAbs = hh * 3600 + mm * 60 + ss;
+
+    // Gece yarısı (00:00) geçiş düzeltmesi: ±12 saat penceresinde en yakın gün
+    const delta = targetAbs - nowS;
+    if (delta < -43200) targetAbs += 86400;
+    else if (delta > 43200) targetAbs -= 86400;
+
+    return targetAbs;
+  }
+
+  function sumAreaActive(areaId) {
+    let activeSec = 0;
+    let doneCount = 0;
+    document.querySelectorAll(`#${areaId} .row`).forEach(row => {
+      const val = row.querySelector(".time-input").value;
+      const isDone = row.classList.contains("done");
+      if (isDone) {
+        doneCount++;
+      } else {
+        activeSec += toSecondsMMSS(val);
+      }
+    });
+    return { activeSec, doneCount };
+  }
+
+  function calculateTotals() {
+    const res1 = sumAreaActive("area1");
+    const res2 = sumAreaActive("area2");
+    const a1 = res1.activeSec;
+    const a2 = res2.activeSec;
+
+    const adSec = toSecondsMMSS(document.getElementById("adDuration").value);
+
+    document.getElementById("total1").textContent = a1 > 0 ? fromSecondsMMSS(a1) : "—:—";
+    document.getElementById("total2").textContent = a2 > 0 ? fromSecondsMMSS(a2) : "—:—";
+    document.getElementById("doneCount1").textContent = res1.doneCount > 0 ? `${res1.doneCount} bitti` : "";
+    document.getElementById("doneCount2").textContent = res2.doneCount > 0 ? `${res2.doneCount} bitti` : "";
+
+    const now = new Date();
+    const nowS = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+    [1, 2].forEach(n => {
+      const total = n === 1 ? a1 : a2;
+      const extraSec = n === 2 ? adSec : 0;
+      const hPlusS = nowS + total + extraSec;
+
+      document.getElementById("commentVal" + n).textContent = secondsToHMS(hPlusS);
+
+      const mValRaw = document.getElementById("manual" + n).value.replace(/\D/g, "");
+
+      if (mValRaw.length >= 4) {
+        const targetAbs = resolveTargetSeconds(mValRaw, nowS);
+        const diff = targetAbs - hPlusS;
+        const diffText = formatSignedDiff(diff);
+        const isOk = diff >= 0;
+
+        document.getElementById("manualVal" + n).textContent = diffText;
+        document.getElementById("manualPill" + n).className = isOk ? "comment-pill status-ok" : "comment-pill status-bad";
+
+        if (n === 2) {
+          const entrySec = targetAbs - a2 - adSec;
+          document.getElementById("adEntryVal").textContent = secondsToHMS(entrySec);
+        }
+
+        if (popupWin && !popupWin.closed && popupWin.areaNum === n) {
+          const timeEl = popupWin.document.getElementById("time");
+          if (timeEl) timeEl.textContent = diffText;
+          popupWin.document.body.className = isOk ? "ok" : "bad";
+        }
+
+        if (currentFsArea === n) {
+          document.getElementById("fsTime").textContent = diffText;
+          const overlay = document.getElementById("fsOverlay");
+          overlay.classList.remove("ok", "bad");
+          overlay.classList.add(isOk ? "ok" : "bad");
+        }
+      } else {
+        document.getElementById("manualVal" + n).textContent = "—:—";
+        document.getElementById("manualPill" + n).className = "comment-pill";
+
+        if (n === 2) { document.getElementById("adEntryVal").textContent = "—:—"; }
+
+        if (popupWin && !popupWin.closed && popupWin.areaNum === n) {
+          const timeEl = popupWin.document.getElementById("time");
+          if (timeEl) timeEl.textContent = "—:—";
+          popupWin.document.body.className = "";
+        }
+
+        if (currentFsArea === n) {
+          document.getElementById("fsTime").textContent = "—:—";
+          document.getElementById("fsOverlay").classList.remove("ok", "bad");
+        }
+      }
+    });
+  }
+
+  function openFullscreenOverlay(areaNum) {
+    currentFsArea = areaNum;
+    document.getElementById("fsOverlay").classList.remove("hidden");
+    calculateTotals();
+    const elem = document.documentElement;
+    if (elem.requestFullscreen) { elem.requestFullscreen().catch(() => {}); }
+    else if (elem.webkitRequestFullscreen) { elem.webkitRequestFullscreen(); }
+    else if (elem.msRequestFullscreen) { elem.msRequestFullscreen(); }
+  }
+
+  function openFS(areaNum) {
+    if (window.innerWidth > 900) {
+      if (popupWin && !popupWin.closed) {
+        popupWin.areaNum = areaNum;
+        popupWin.focus();
+        calculateTotals();
+        return;
+      }
+      const w = 640, h = 400;
+      const left = (screen.width - w) / 2;
+      const top = (screen.height - h) / 2;
+      const win = window.open("", "TimerPopup", `width=${w},height=${h},top=${top},left=${left},menubar=no,toolbar=no,location=no,status=no`);
+      if (!win) {
+        openFullscreenOverlay(areaNum);
+        return;
+      }
+      popupWin = win;
+      popupWin.areaNum = areaNum;
+      popupWin.document.write(`
+        <!DOCTYPE html>
+        <html lang="tr"><head><meta charset="UTF-8"><title>Süre</title>
+        <style>
+          body { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; transition: background 0.3s; background: #1e293b; color: #fff; }
+          body.ok { background-color: #1b5e20; }
+          body.bad { background-color: #ef4444; }
+          #time { font-size: 22vw; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; text-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        </style>
+        </head><body class="">
+        <div id="time">—:—</div>
+        </body></html>
+      `);
+      popupWin.document.close();
+      popupWin.onbeforeunload = () => { popupWin = null; };
+      calculateTotals();
+    } else {
+      openFullscreenOverlay(areaNum);
+    }
+  }
+
+  function closeFS() {
+    currentFsArea = null;
+    document.getElementById("fsOverlay").classList.add("hidden");
+    document.getElementById("fsOverlay").classList.remove("ok", "bad");
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement) {
+      if (document.exitFullscreen) { document.exitFullscreen().catch(() => {}); }
+      else if (document.webkitExitFullscreen) { document.webkitExitFullscreen(); }
+      else if (document.msExitFullscreen) { document.msExitFullscreen(); }
+    }
+  }
+
+  function updateFilledState(inp) {
+    if (inp.value && inp.value.trim() !== "") { inp.classList.add("filled"); }
+    else { inp.classList.remove("filled"); }
+  }
+
+  function setRowDone(row, doneBtn, isDone) {
+    row.classList.toggle("done", isDone);
+    doneBtn.setAttribute("aria-pressed", String(isDone));
+  }
+
+  function isRowFilled(row) {
+    const title = row.querySelector(".title-input").value.trim();
+    const time = row.querySelector(".time-input").value.trim();
+    return title !== "" || time !== "";
+  }
+
+  function getLastFilledIndex(container) {
+    const rows = Array.from(container.querySelectorAll(".row"));
+    let lastFilled = 0;
+    rows.forEach((row, idx) => {
+      if (isRowFilled(row)) lastFilled = idx + 1;
+    });
+    return lastFilled;
+  }
+
+  function updateRowNumberUI(row, currentPos, isArea2, assignOrigIfMissing) {
+    row.querySelector(".idx").textContent = `${currentPos}.`;
+    const filled = isRowFilled(row);
+    const badge = row.querySelector(".orig-badge");
+    const moveBtn = row.querySelector(".move-btn");
+
+    if (moveBtn) {
+      moveBtn.title = isArea2 ? "Reklamdan Önce'ye al" : "Reklamdan Sonra'ya gönder";
+    }
+
+    if (!filled) {
+      delete row.dataset.origNum;
+      badge.textContent = "";
+      badge.classList.remove("visible");
+      badge.removeAttribute("title");
+      return;
+    }
+
+    if (assignOrigIfMissing && !row.dataset.origNum) {
+      row.dataset.origNum = String(currentPos);
+    }
+
+    const origNum = row.dataset.origNum ? parseInt(row.dataset.origNum, 10) : null;
+    if (origNum && origNum !== currentPos) {
+      badge.textContent = `#${origNum}`;
+      badge.title = `Orijinal sıra: #${origNum} → Yeni sıra: ${currentPos}`;
+      badge.classList.add("visible");
+    } else {
+      badge.textContent = "";
+      badge.classList.remove("visible");
+      badge.removeAttribute("title");
+    }
+  }
+
+  function reindexAllAreas(assignOrigIfMissing = false) {
+    const area1 = document.getElementById("area1");
+    const area2 = document.getElementById("area2");
+
+    const rows1 = Array.from(area1.querySelectorAll(".row"));
+    rows1.forEach((row, idx) => {
+      updateRowNumberUI(row, idx + 1, false, assignOrigIfMissing);
+    });
+
+    const area1Count = getLastFilledIndex(area1);
+    const area2Start = area1Count + 1;
+
+    const rows2 = Array.from(area2.querySelectorAll(".row"));
+    rows2.forEach((row, idx) => {
+      updateRowNumberUI(row, area2Start + idx, true, assignOrigIfMissing);
+    });
+  }
+
+  function refreshAllTimeInputs() {
+    allTimeInputs = Array.from(document.querySelectorAll(".time-input"));
+  }
+
+  function moveRowToOtherArea(row) {
+    const area1 = document.getElementById("area1");
+    const area2 = document.getElementById("area2");
+    const fromArea2 = row.parentElement === area2;
+
+    // Taşımadan önce orijinal numarası yoksa mevcut sırasını kilitle
+    if (isRowFilled(row) && !row.dataset.origNum) {
+      const idxText = row.querySelector(".idx").textContent.replace(/\D/g, "");
+      if (idxText) row.dataset.origNum = idxText;
+    }
+
+    if (fromArea2) {
+      // Reklamdan Önce'deki son dolu haberin hemen sonrasına yerleştir
+      const lastFilled = getLastFilledIndex(area1);
+      const rows1 = Array.from(area1.querySelectorAll(".row"));
+      if (lastFilled < rows1.length) {
+        area1.insertBefore(row, rows1[lastFilled]);
+      } else {
+        area1.appendChild(row);
+      }
+      if (area2.querySelectorAll(".row").length < 8) {
+        appendRowToArea(area2, 1);
+      }
+      showToast("Haber Reklamdan Önce'ye alındı", "ok");
+    } else {
+      // Reklamdan Sonra'nın başına yerleştir
+      const firstRow2 = area2.querySelector(".row");
+      if (firstRow2) {
+        area2.insertBefore(row, firstRow2);
+      } else {
+        area2.appendChild(row);
+      }
+      if (area1.querySelectorAll(".row").length < 20) {
+        appendRowToArea(area1, 1);
+      }
+      showToast("Haber Reklamdan Sonra'ya gönderildi", "ok");
+    }
+
+    reindexAllAreas(false);
+    refreshAllTimeInputs();
+    calculateTotals();
+    saveData();
+  }
+
+  /* ÇEVRİMDIŞI, MASAÜSTÜ + MOBİL VE BÖLÜMLER ARASI SÜRÜKLE-BIRAK */
+  function initCrossListDragSort() {
+    const lists = [document.getElementById("area1"), document.getElementById("area2")];
+    let draggingRow = null;
+    let activePointerId = null;
+
+    function getTargetList(clientX, clientY) {
+      for (const listEl of lists) {
+        const rect = listEl.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        if (clientX >= rect.left - 12 && clientX <= rect.right + 12 && clientY >= rect.top - 24 && clientY <= rect.bottom + 24) {
+          return listEl;
+        }
+      }
+      return draggingRow ? draggingRow.parentElement : null;
+    }
+
+    function onPointerMove(e) {
+      if (!draggingRow || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+
+      const targetList = getTargetList(e.clientX, e.clientY);
+      if (!targetList) return;
+
+      lists.forEach(l => l.classList.toggle("drop-target", l === targetList && l !== draggingRow.parentElement));
+
+      const siblings = Array.from(targetList.querySelectorAll(".row:not(.dragging)"));
+      const nextSibling = siblings.find(sib => {
+        const rect = sib.getBoundingClientRect();
+        return e.clientY < rect.top + rect.height / 2;
+      });
+
+      if (nextSibling) {
+        targetList.insertBefore(draggingRow, nextSibling);
+      } else {
+        targetList.appendChild(draggingRow);
+      }
+      reindexAllAreas(false);
+    }
+
+    function finishDrag(e) {
+      if (!draggingRow || (e && e.pointerId !== activePointerId)) return;
+      draggingRow.classList.remove("dragging");
+      lists.forEach(l => l.classList.remove("drop-target"));
+      draggingRow = null;
+      activePointerId = null;
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+
+      reindexAllAreas(false);
+      refreshAllTimeInputs();
+      calculateTotals();
+      saveData();
+    }
+
+    lists.forEach(listEl => {
+      listEl.addEventListener("pointerdown", function(e) {
+        const handle = e.target.closest(".drag-handle");
+        if (!handle) return;
+        const row = handle.closest(".row");
+        if (!row) return;
+
+        // Sürüklemeye başlarken mevcut dolu haberlerin orijinal numaralarını kilitle
+        reindexAllAreas(true);
+
+        e.preventDefault();
+        draggingRow = row;
+        activePointerId = e.pointerId;
+        draggingRow.classList.add("dragging");
+
+        window.addEventListener("pointermove", onPointerMove, { passive: false });
+        window.addEventListener("pointerup", finishDrag);
+        window.addEventListener("pointercancel", finishDrag);
+      });
+    });
+  }
+
+  function appendRowToArea(container, indexNum) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `
+      <div class="drag-handle" title="Sırayı değiştirmek için sürükleyin">⋮⋮</div>
+      <div class="idx">${indexNum}.</div>
+      <span class="orig-badge"></span>
+      <button class="done-btn" type="button" tabindex="-1" aria-pressed="false" title="Yayına girdi / bitti">✓</button>
+      <input class="title-input" type="text" placeholder="Haber başlığı...">
+      <input class="time-input" placeholder="00:00" inputmode="numeric">
+      <button class="move-btn" type="button" tabindex="-1" title="Diğer bölüme taşı">⇄</button>
+      <button class="icon-btn" type="button" tabindex="-1" title="Satırı temizle">✕</button>
+    `;
+
+    const doneBtn = row.querySelector(".done-btn");
+    const titleInp = row.querySelector(".title-input");
+    const timeInp = row.querySelector(".time-input");
+    const moveBtn = row.querySelector(".move-btn");
+    const clearBtn = row.querySelector(".icon-btn");
+
+    moveBtn.addEventListener("click", () => moveRowToOtherArea(row));
+
+    doneBtn.addEventListener("click", () => {
+      const nextDone = !row.classList.contains("done");
+      setRowDone(row, doneBtn, nextDone);
+      calculateTotals();
+      saveData();
+    });
+
+    titleInp.addEventListener("input", () => { reindexAllAreas(true); saveData(); });
+    titleInp.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        timeInp.focus();
+      }
+    });
+
+    timeInp.addEventListener("focus", () => setTimeout(() => timeInp.select(), 0));
+    timeInp.addEventListener("click", () => setTimeout(() => timeInp.select(), 0));
+
+    timeInp.addEventListener("input", function() {
+      const digits = this.value.replace(/\D/g, "");
+      if (digits.length === 4) {
+        this.value = autoFormatMMSS(digits);
+        updateFilledState(this);
+        calculateTotals();
+        saveData();
+
+        const currentIndex = allTimeInputs.indexOf(this);
+        if (currentIndex !== -1 && currentIndex < allTimeInputs.length - 1) {
+          allTimeInputs[currentIndex + 1].focus();
+        }
+        return;
+      }
+      updateFilledState(this);
+      reindexAllAreas(true);
+      calculateTotals();
+      saveData();
+    });
+
+    timeInp.addEventListener("blur", function() {
+      if (this.value) this.value = autoFormatMMSS(this.value);
+      updateFilledState(this);
+      calculateTotals();
+      saveData();
+    });
+
+    timeInp.addEventListener("paste", function() {
+      setTimeout(() => {
+        if (this.value) this.value = autoFormatMMSS(this.value);
+        updateFilledState(this);
+        calculateTotals();
+        saveData();
+      }, 50);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      titleInp.value = "";
+      timeInp.value = "";
+      delete row.dataset.origNum;
+      setRowDone(row, doneBtn, false);
+      updateFilledState(timeInp);
+      reindexAllAreas(false);
+      calculateTotals();
+      saveData();
+    });
+
+    container.appendChild(row);
+  }
+
+  function ensureAreaRowCount(areaId, neededCount) {
+    const container = document.getElementById(areaId);
+    let current = container.querySelectorAll(".row").length;
+    while (current < neededCount) {
+      current++;
+      appendRowToArea(container, current);
+    }
+    refreshAllTimeInputs();
+  }
+
+  function createAreaInputs(id, count) {
+    const container = document.getElementById(id);
+    for (let i = 1; i <= count; i++) {
+      appendRowToArea(container, i);
+    }
+  }
+
+  function setActiveTab(tabNum, shouldSave = true) {
+    const isTab2 = tabNum === 2;
+    document.querySelector('[data-area="1"]').classList.toggle("active", !isTab2);
+    document.querySelector('[data-area="2"]').classList.toggle("active", isTab2);
+    document.getElementById("tab1").classList.toggle("active", !isTab2);
+    document.getElementById("tab2").classList.toggle("active", isTab2);
+    if (shouldSave) saveData();
+  }
+
+  function openResetModal() {
+    document.getElementById("resetModal").classList.remove("hidden");
+  }
+
+  function closeResetModal() {
+    document.getElementById("resetModal").classList.add("hidden");
+  }
+
+  function clearDoneOnly() {
+    document.querySelectorAll(".row").forEach(row => {
+      setRowDone(row, row.querySelector(".done-btn"), false);
+    });
+    calculateTotals();
+    saveData();
+    closeResetModal();
+    showToast("Tüm bitti tikleri kaldırıldı", "ok");
+  }
+
+  function rebaseNumbers() {
+    document.querySelectorAll(".row").forEach(row => {
+      delete row.dataset.origNum;
+    });
+    reindexAllAreas(true);
+    saveData();
+    closeResetModal();
+    showToast("Mevcut sıra yeni haber numaraları olarak sabitlendi", "ok");
+  }
+
+  function clearAllBulletin() {
+    document.getElementById("manual1").value = "";
+    document.getElementById("manual2").value = "";
+    document.getElementById("adDuration").value = "";
+    document.querySelectorAll(".row").forEach(row => {
+      row.querySelector(".title-input").value = "";
+      const timeInp = row.querySelector(".time-input");
+      timeInp.value = "";
+      delete row.dataset.origNum;
+      updateFilledState(timeInp);
+      setRowDone(row, row.querySelector(".done-btn"), false);
+    });
+    reindexAllAreas(false);
+    calculateTotals();
+    saveData();
+    closeResetModal();
+    showToast("Bülten tamamen sıfırlandı", "ok");
+  }
+
+  /* ÇEVRİMDIŞI EXCEL (.XLSX / .CSV) OKUYUCU — SADECE NUMARALI MADDELER */
+  let pendingExcelImport = null;
+
+  function readUint16LE(bytes, off) {
+    return bytes[off] | (bytes[off + 1] << 8);
+  }
+
+  function readUint32LE(bytes, off) {
+    return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0;
+  }
+
+  async function inflateRawBytes(compressed) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("Tarayıcı sıkıştırılmış .xlsx açmayı desteklemiyor; .csv olarak kaydedip deneyin.");
+    }
+    const ds = new DecompressionStream("deflate-raw");
+    const stream = new Blob([compressed]).stream().pipeThrough(ds);
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+
+  async function unzipXlsxEntries(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const decoder = new TextDecoder("utf-8");
+
+    // End of Central Directory (0x06054b50)
+    let eocd = -1;
+    const minOff = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minOff; i--) {
+      if (readUint32LE(bytes, i) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd === -1) throw new Error("Geçerli bir .xlsx dosyası değil.");
+
+    const totalEntries = readUint16LE(bytes, eocd + 10);
+    const cdOffset = readUint32LE(bytes, eocd + 16);
+    const entries = {};
+
+    let pos = cdOffset;
+    for (let idx = 0; idx < totalEntries; idx++) {
+      if (readUint32LE(bytes, pos) !== 0x02014b50) break;
+      const method = readUint16LE(bytes, pos + 10);
+      const compSize = readUint32LE(bytes, pos + 20);
+      const nameLen = readUint16LE(bytes, pos + 28);
+      const extraLen = readUint16LE(bytes, pos + 30);
+      const commentLen = readUint16LE(bytes, pos + 32);
+      const localOffset = readUint32LE(bytes, pos + 42);
+      const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+      pos += 46 + nameLen + extraLen + commentLen;
+
+      if (name === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/i.test(name)) {
+        if (readUint32LE(bytes, localOffset) !== 0x04034b50) continue;
+        const lNameLen = readUint16LE(bytes, localOffset + 26);
+        const lExtraLen = readUint16LE(bytes, localOffset + 28);
+        const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+        const compSlice = bytes.subarray(dataStart, dataStart + compSize);
+        let rawBytes;
+        if (method === 0) {
+          rawBytes = compSlice;
+        } else if (method === 8) {
+          rawBytes = await inflateRawBytes(compSlice);
+        } else {
+          continue;
+        }
+        entries[name] = decoder.decode(rawBytes);
+      }
+    }
+    return entries;
+  }
+
+  function colLettersToIndex(letters) {
+    let idx = 0;
+    for (let i = 0; i < letters.length; i++) {
+      idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    }
+    return idx - 1;
+  }
+
+  function parseXlsxXmlToMatrix(entries) {
+    const parser = new DOMParser();
+    const sharedStrings = [];
+
+    if (entries["xl/sharedStrings.xml"]) {
+      const ssDoc = parser.parseFromString(entries["xl/sharedStrings.xml"], "application/xml");
+      const siNodes = ssDoc.getElementsByTagNameNS("*", "si");
+      for (let i = 0; i < siNodes.length; i++) {
+        const tNodes = siNodes[i].getElementsByTagNameNS("*", "t");
+        let combined = "";
+        for (let j = 0; j < tNodes.length; j++) combined += tNodes[j].textContent || "";
+        sharedStrings.push(combined);
+      }
+    }
+
+    const sheetKey = entries["xl/worksheets/sheet1.xml"]
+      ? "xl/worksheets/sheet1.xml"
+      : Object.keys(entries).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort()[0];
+
+    if (!sheetKey) throw new Error("Excel çalışma sayfası bulunamadı.");
+
+    const sheetDoc = parser.parseFromString(entries[sheetKey], "application/xml");
+    const rowNodes = sheetDoc.getElementsByTagNameNS("*", "row");
+    const matrix = [];
+
+    for (let r = 0; r < rowNodes.length; r++) {
+      const cells = rowNodes[r].getElementsByTagNameNS("*", "c");
+      const rowArr = [];
+      let fallbackCol = 0;
+
+      for (let c = 0; c < cells.length; c++) {
+        const cell = cells[c];
+        const ref = cell.getAttribute("r") || "";
+        const colMatch = ref.match(/^([A-Z]+)/i);
+        const colIdx = colMatch ? colLettersToIndex(colMatch[1].toUpperCase()) : fallbackCol;
+        fallbackCol = colIdx + 1;
+
+        const type = cell.getAttribute("t") || "";
+        let value = "";
+
+        if (type === "s") {
+          const vNode = cell.getElementsByTagNameNS("*", "v")[0];
+          const ssIdx = vNode ? parseInt(vNode.textContent, 10) : -1;
+          value = (ssIdx >= 0 && ssIdx < sharedStrings.length) ? sharedStrings[ssIdx] : "";
+        } else if (type === "inlineStr") {
+          const tNodes = cell.getElementsByTagNameNS("*", "t");
+          for (let j = 0; j < tNodes.length; j++) value += tNodes[j].textContent || "";
+        } else {
+          const vNode = cell.getElementsByTagNameNS("*", "v")[0];
+          value = vNode ? (vNode.textContent || "") : "";
+        }
+
+        rowArr[colIdx] = String(value).replace(/\s+/g, " ").trim();
+      }
+      matrix.push(rowArr);
+    }
+
+    return matrix;
+  }
+
+  function parseDelimitedTextToMatrix(text) {
+    const clean = text.replace(/^\uFEFF/, "");
+    const lines = clean.split(/\r?\n/).filter(l => l.trim() !== "");
+    if (!lines.length) return [];
+
+    // Ayırıcıyı otomatik algıla (tab, noktalı virgül veya virgül)
+    const sample = lines.slice(0, 10).join("\n");
+    const counts = {
+      "\t": (sample.match(/\t/g) || []).length,
+      ";": (sample.match(/;/g) || []).length,
+      ",": (sample.match(/,/g) || []).length
+    };
+    let delim = ";";
+    if (counts["\t"] >= counts[";"] && counts["\t"] >= counts[","] && counts["\t"] > 0) delim = "\t";
+    else if (counts[","] > counts[";"]) delim = ",";
+
+    return lines.map(line => {
+      const cells = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else { inQuotes = !inQuotes; }
+        } else if (ch === delim && !inQuotes) {
+          cells.push(cur.replace(/\s+/g, " ").trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.replace(/\s+/g, " ").trim());
+      return cells;
+    });
+  }
+
+  function parseItemNumber(val) {
+    if (val === undefined || val === null) return null;
+    const s = String(val).trim();
+    const m = s.match(/^(\d{1,3})\s*[.)\-:]?$/);
+    if (!m) return null;
+    const num = parseInt(m[1], 10);
+    return (num >= 1 && num <= 999) ? num : null;
+  }
+
+  function isTimeLike(val) {
+    return /^\d{1,2}:\d{2}(:\d{2})?$/.test(String(val || "").trim());
+  }
+
+  function isPureNumber(val) {
+    return /^\d+([.,]\d+)?$/.test(String(val || "").trim());
+  }
+
+  function isAdSeparatorRow(row) {
+    return row.some(cell => /\breklam\b|reklam\s*aras[ıi]/i.test(String(cell || "")));
+  }
+
+  function extractNumberedHeadlines(matrix) {
+    if (!matrix || !matrix.length) return { items: [], beforeAd: [], afterAd: [], hasAdSplit: false };
+
+    const maxCols = matrix.reduce((m, r) => Math.max(m, r.length), 0);
+
+    // 1) Numara sütununu bul (ilk 4 sütun içinde en çok numaralı satır barındıran sütun)
+    let numCol = -1;
+    let bestNumHits = 0;
+    const searchLimit = Math.min(maxCols, 4);
+    for (let c = 0; c < searchLimit; c++) {
+      let hits = 0;
+      for (let r = 0; r < matrix.length; r++) {
+        if (parseItemNumber(matrix[r][c]) !== null) hits++;
+      }
+      if (hits > bestNumHits) {
+        bestNumHits = hits;
+        numCol = c;
+      }
+    }
+
+    const items = [];
+    const beforeAd = [];
+    const afterAd = [];
+    let seenAd = false;
+
+    if (numCol !== -1 && bestNumHits > 0) {
+      // Başlık sütununu önce üst başlıklardan ara
+      let titleCol = -1;
+      const firstNumRow = matrix.findIndex(r => parseItemNumber(r[numCol]) !== null);
+      for (let r = 0; r < Math.max(1, firstNumRow); r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (c === numCol) continue;
+          const h = String(matrix[r][c] || "").toLocaleLowerCase("tr-TR");
+          if (/(başlık|baslik|haber|konu|içerik|icerik|açıklama|aciklama|slug|title|metin)/.test(h)) {
+            titleCol = c;
+            break;
+          }
+        }
+        if (titleCol !== -1) break;
+      }
+
+      // Üst başlıkta bulunamadıysa numaralı satırlarda en uzun metin barındıran sütunu seç
+      if (titleCol === -1) {
+        let bestScore = -1;
+        for (let c = 0; c < maxCols; c++) {
+          if (c === numCol) continue;
+          let textCount = 0;
+          let totalLen = 0;
+          for (let r = 0; r < matrix.length; r++) {
+            if (parseItemNumber(matrix[r][numCol]) === null) continue;
+            const cell = String(matrix[r][c] || "").trim();
+            if (!cell || isTimeLike(cell) || isPureNumber(cell)) continue;
+            textCount++;
+            totalLen += cell.length;
+          }
+          const score = textCount > 0 ? totalLen : -1;
+          if (score > bestScore) {
+            bestScore = score;
+            titleCol = c;
+          }
+        }
+      }
+
+      for (let r = 0; r < matrix.length; r++) {
+        const row = matrix[r];
+        const num = parseItemNumber(row[numCol]);
+
+        if (num === null) {
+          if (items.length > 0 && isAdSeparatorRow(row)) {
+            seenAd = true;
+          }
+          continue;
+        }
+
+        let title = titleCol !== -1 ? String(row[titleCol] || "").trim() : "";
+        if (!title) {
+          // O satırda başlık sütunu boşsa diğer metin hücrelerinden ilk anlamlı olanı al
+          for (let c = 0; c < row.length; c++) {
+            if (c === numCol) continue;
+            const cell = String(row[c] || "").trim();
+            if (cell && !isTimeLike(cell) && !isPureNumber(cell)) {
+              title = cell;
+              break;
+            }
+          }
+        }
+
+        if (!title) continue;
+        const entry = { num, title };
+        items.push(entry);
+        if (seenAd) afterAd.push(entry);
+        else beforeAd.push(entry);
+      }
+    } else {
+      // Tek sütunlu "1. Haber başlığı" formatı için yedek ayrıştırma
+      for (let r = 0; r < matrix.length; r++) {
+        const row = matrix[r];
+        let matched = false;
+        for (let c = 0; c < row.length; c++) {
+          const cell = String(row[c] || "").trim();
+          const m = cell.match(/^(\d{1,3})\s*[.)\-]\s+(.+)$/);
+          if (m) {
+            const num = parseInt(m[1], 10);
+            const title = m[2].trim();
+            if (num >= 1 && num <= 999 && title) {
+              const entry = { num, title };
+              items.push(entry);
+              if (seenAd) afterAd.push(entry);
+              else beforeAd.push(entry);
+              matched = true;
+              break;
+            }
+          }
+        }
+        if (!matched && items.length > 0 && isAdSeparatorRow(row)) {
+          seenAd = true;
+        }
+      }
+    }
+
+    return {
+      items,
+      beforeAd,
+      afterAd,
+      hasAdSplit: seenAd && beforeAd.length > 0 && afterAd.length > 0
+    };
+  }
+
+  function openExcelModal(parsed) {
+    pendingExcelImport = parsed;
+    const descEl = document.getElementById("excelModalDesc");
+    const listEl = document.getElementById("excelPreviewList");
+    const autoBtn = document.getElementById("excelApplyAutoBtn");
+
+    if (parsed.hasAdSplit) {
+      descEl.textContent = `Dosyadan toplam ${parsed.items.length} numaralı madde bulundu (Reklamdan önce ${parsed.beforeAd.length}, reklamdan sonra ${parsed.afterAd.length}). Numarasız satırlar atlandı.`;
+      autoBtn.textContent = `Otomatik Dağıt (${parsed.beforeAd.length} + ${parsed.afterAd.length})`;
+      autoBtn.style.display = "";
+    } else {
+      descEl.textContent = `Dosyadan ${parsed.items.length} numaralı haber başlığı bulundu (numarasız satırlar atlandı). Nereye aktarılsın?`;
+      autoBtn.style.display = "none";
+    }
+
+    listEl.innerHTML = "";
+    const addPreviewRow = entry => {
+      const div = document.createElement("div");
+      div.className = "excel-preview-item";
+      const numSpan = document.createElement("span");
+      numSpan.className = "excel-preview-num";
+      numSpan.textContent = `${entry.num}.`;
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "excel-preview-title";
+      titleSpan.textContent = entry.title;
+      div.appendChild(numSpan);
+      div.appendChild(titleSpan);
+      listEl.appendChild(div);
+    };
+
+    if (parsed.hasAdSplit) {
+      parsed.beforeAd.forEach(addPreviewRow);
+      const sep = document.createElement("div");
+      sep.className = "excel-preview-sep";
+      sep.textContent = "— REKLAM ARASI —";
+      listEl.appendChild(sep);
+      parsed.afterAd.forEach(addPreviewRow);
+    } else {
+      parsed.items.forEach(addPreviewRow);
+    }
+
+    document.getElementById("excelModal").classList.remove("hidden");
+  }
+
+  function closeExcelModal() {
+    document.getElementById("excelModal").classList.add("hidden");
+    pendingExcelImport = null;
+  }
+
+  function writeTitlesToArea(areaId, entries, keepTimes) {
+    ensureAreaRowCount(areaId, entries.length);
+    const rows = document.querySelectorAll(`#${areaId} .row`);
+    rows.forEach((row, idx) => {
+      const titleInp = row.querySelector(".title-input");
+      const timeInp = row.querySelector(".time-input");
+      const doneBtn = row.querySelector(".done-btn");
+      if (idx < entries.length) {
+        titleInp.value = entries[idx].title;
+        row.dataset.origNum = String(entries[idx].num);
+      } else {
+        titleInp.value = "";
+        delete row.dataset.origNum;
+      }
+      if (!keepTimes) {
+        timeInp.value = "";
+        updateFilledState(timeInp);
+        setRowDone(row, doneBtn, false);
+      }
+    });
+    reindexAllAreas(false);
+  }
+
+  function applyExcelImport(mode) {
+    if (!pendingExcelImport) return;
+    const keepTimes = document.getElementById("excelKeepTimes").checked;
+    const data = pendingExcelImport;
+
+    if (mode === "auto" && data.hasAdSplit) {
+      writeTitlesToArea("area1", data.beforeAd, keepTimes);
+      writeTitlesToArea("area2", data.afterAd, keepTimes);
+      showToast(`${data.beforeAd.length} + ${data.afterAd.length} haber başlığı aktarıldı`, "ok");
+    } else if (mode === "area2") {
+      writeTitlesToArea("area2", data.items, keepTimes);
+      showToast(`${data.items.length} başlık "Reklamdan Sonra"ya aktarıldı`, "ok");
+    } else {
+      writeTitlesToArea("area1", data.items, keepTimes);
+      showToast(`${data.items.length} başlık "Reklamdan Önce"ye aktarıldı`, "ok");
+    }
+
+    refreshAllTimeInputs();
+    calculateTotals();
+    saveData();
+    closeExcelModal();
+  }
+
+  async function handleExcelFile(file) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".xls")) {
+      showToast("Eski .xls desteklenmiyor; .xlsx veya .csv kaydedip yükleyin", "err");
+      return;
+    }
+
+    try {
+      let matrix = [];
+      if (lower.endsWith(".xlsx")) {
+        const buf = await file.arrayBuffer();
+        const entries = await unzipXlsxEntries(buf);
+        matrix = parseXlsxXmlToMatrix(entries);
+      } else {
+        const text = await file.text();
+        matrix = parseDelimitedTextToMatrix(text);
+      }
+
+      const parsed = extractNumberedHeadlines(matrix);
+      if (!parsed.items.length) {
+        showToast("Dosyada numaralı haber maddesi bulunamadı", "err");
+        return;
+      }
+
+      openExcelModal(parsed);
+    } catch (err) {
+      console.error("Excel okuma hatası:", err);
+      showToast(err.message || "Excel dosyası okunamadı", "err");
+    }
+  }
+
+  /* OLAY DİNLEYİCİLERİ */
+  document.getElementById("themeToggle").addEventListener("click", toggleTheme);
+  document.getElementById("exportBtn").addEventListener("click", exportJSON);
+  document.getElementById("importBtn").addEventListener("click", () => {
+    document.getElementById("jsonFileInput").click();
+  });
+  document.getElementById("excelBtn").addEventListener("click", () => {
+    document.getElementById("excelFileInput").click();
+  });
+  document.getElementById("excelFileInput").addEventListener("change", function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (file) handleExcelFile(file);
+    this.value = "";
+  });
+  document.getElementById("excelApplyAutoBtn").addEventListener("click", () => applyExcelImport("auto"));
+  document.getElementById("excelApplyArea1Btn").addEventListener("click", () => applyExcelImport("area1"));
+  document.getElementById("excelApplyArea2Btn").addEventListener("click", () => applyExcelImport("area2"));
+  document.getElementById("excelCancelBtn").addEventListener("click", closeExcelModal);
+  document.getElementById("excelModal").addEventListener("click", e => {
+    if (e.target.id === "excelModal") closeExcelModal();
+  });
+  document.getElementById("resetBtn").addEventListener("click", openResetModal);
+  document.getElementById("resetDoneOnlyBtn").addEventListener("click", clearDoneOnly);
+  document.getElementById("rebaseNumbersBtn").addEventListener("click", rebaseNumbers);
+  document.getElementById("resetAllBtn").addEventListener("click", clearAllBulletin);
+  document.getElementById("resetCancelBtn").addEventListener("click", closeResetModal);
+  document.getElementById("resetModal").addEventListener("click", e => {
+    if (e.target.id === "resetModal") closeResetModal();
+  });
+
+  document.getElementById("fsBtn1").addEventListener("click", () => openFS(1));
+  document.getElementById("fsBtn2").addEventListener("click", () => openFS(2));
+  document.getElementById("fsCloseTop").addEventListener("click", closeFS);
+  document.getElementById("fsCloseBottom").addEventListener("click", closeFS);
+
+  document.getElementById("tab1").addEventListener("click", () => setActiveTab(1, true));
+  document.getElementById("tab2").addEventListener("click", () => setActiveTab(2, true));
+
+  document.getElementById("jsonFileInput").addEventListener("change", function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        const hasValidShape = parsed && (
+          Array.isArray(parsed.items1) ||
+          Array.isArray(parsed.items2) ||
+          Array.isArray(parsed.list1) ||
+          Array.isArray(parsed.list2) ||
+          typeof parsed.m1 === "string" ||
+          typeof parsed.m2 === "string"
+        );
+        if (!hasValidShape) {
+          showToast("Geçersiz süre JSON dosyası", "err");
+          return;
+        }
+        applyData(parsed);
+        saveData();
+        showToast("Süreler JSON dosyasından yüklendi", "ok");
+      } catch (err) {
+        console.error("JSON yükleme hatası:", err);
+        showToast("JSON dosyası okunamadı", "err");
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+    this.value = "";
+  });
+
+  [1, 2].forEach(n => {
+    const manualInput = document.getElementById("manual" + n);
+    manualInput.addEventListener("blur", function() {
+      if (this.value) this.value = formatTargetTime(this.value);
+      calculateTotals();
+      saveData();
+    });
+    manualInput.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") this.blur();
+    });
+    manualInput.addEventListener("input", function() {
+      calculateTotals();
+      saveData();
+    });
+  });
+
+  const adInput = document.getElementById("adDuration");
+  adInput.addEventListener("focus", () => setTimeout(() => adInput.select(), 0));
+  adInput.addEventListener("click", () => setTimeout(() => adInput.select(), 0));
+  adInput.addEventListener("input", function() { calculateTotals(); saveData(); });
+  adInput.addEventListener("blur", function() {
+    if (this.value) this.value = autoFormatMMSS(this.value);
+    calculateTotals();
+    saveData();
+  });
+  adInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") this.blur();
+  });
+
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeResetModal();
+      closeExcelModal();
+      if (currentFsArea !== null) closeFS();
+    }
+  });
+
+  window.addEventListener("beforeunload", saveData);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveData();
+  });
+
+  /* BAŞLATMA */
+  initTheme();
+  createAreaInputs("area1", 20);
+  createAreaInputs("area2", 8);
+  initCrossListDragSort();
+  refreshAllTimeInputs();
+  loadData();
+  reindexAllAreas(true);
+  calculateTotals();
+  setInterval(calculateTotals, 1000);
+</script>
+</body>
+</html>
