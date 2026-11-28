@@ -194,8 +194,28 @@
   /* YÜZEN KONTROLLER */
   .floating-controls {
     position: fixed; bottom: 18px; right: 18px;
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+    display: flex; align-items: center; gap: 8px; justify-content: flex-end;
     z-index: 999;
+  }
+  .fab-actions {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .fab-trigger-row {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .fab-menu-toggle {
+    display: none;
+    width: 42px; height: 42px; padding: 0;
+    border-radius: 50%; background: var(--card); border: 2px solid var(--border);
+    color: var(--text-main); cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.18);
+    align-items: center; justify-content: center;
+    transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+  .fab-menu-toggle:hover { border-color: var(--accent); }
+  .fab-menu-toggle svg { width: 20px; height: 20px; }
+  .floating-controls.open .fab-menu-toggle {
+    background: var(--accent); border-color: var(--accent); color: #ffffff;
   }
   .fab-btn {
     height: 44px; padding: 0 14px;
@@ -324,13 +344,25 @@
     .area { display: none; }
     .area.active { display: flex; }
     #fsTime { font-size: 28vw; }
-    .floating-controls { bottom: 12px; right: 12px; left: 12px; gap: 6px; }
-    .fab-btn { height: 40px; padding: 0 11px; font-size: 12px; }
-    .theme-toggle { width: 40px; height: 40px; font-size: 18px; }
+    .floating-controls {
+      bottom: 14px; right: 14px; left: auto;
+      flex-direction: column; align-items: flex-end; gap: 8px;
+    }
+    .fab-actions {
+      display: none; flex-direction: column; align-items: flex-end; gap: 8px;
+    }
+    .floating-controls.open .fab-actions {
+      display: flex;
+      animation: fabPop 0.16s ease-out;
+    }
+    .fab-menu-toggle { display: flex; }
+    .fab-btn { height: 40px; padding: 0 13px; font-size: 13px; }
+    .theme-toggle { width: 42px; height: 42px; font-size: 18px; }
     .time-input { width: 74px; font-size: 16px; }
     .title-input { font-size: 13px; padding: 8px; }
     #manualVal1, #manualVal2 { font-size: 40px; }
   }
+  @keyframes fabPop { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 </style>
 </head>
 <body>
@@ -340,24 +372,32 @@
 <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none" />
 <input type="file" id="excelFileInput" accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="display:none" />
 
-<div class="floating-controls">
-  <button id="resetBtn" class="fab-btn danger-btn" type="button" title="Bülteni veya bitti tiklerini sıfırla">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-    <span>Sıfırla</span>
-  </button>
-  <button id="excelBtn" class="fab-btn excel-btn" type="button" title="Excel (.xlsx / .csv) dosyasından numaralı haber başlıklarını al">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
-    <span>Excel Yükle</span>
-  </button>
-  <button id="exportBtn" class="fab-btn" type="button" title="Süreleri JSON dosyası olarak indir">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-    <span>JSON İndir</span>
-  </button>
-  <button id="importBtn" class="fab-btn" type="button" title="Başka bilgisayardan alınan JSON dosyasını yükle">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-    <span>JSON Yükle</span>
-  </button>
-  <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">🌙</button>
+<div class="floating-controls" id="floatingControls">
+  <div class="fab-actions" id="fabActions">
+    <button id="resetBtn" class="fab-btn danger-btn" type="button" title="Bülteni veya bitti tiklerini sıfırla">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      <span>Sıfırla</span>
+    </button>
+    <button id="excelBtn" class="fab-btn excel-btn" type="button" title="Excel (.xlsx / .csv) dosyasından numaralı haber başlıklarını al">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+      <span>Excel Yükle</span>
+    </button>
+    <button id="exportBtn" class="fab-btn" type="button" title="Süreleri JSON dosyası olarak indir">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>JSON İndir</span>
+    </button>
+    <button id="importBtn" class="fab-btn" type="button" title="Başka bilgisayardan alınan JSON dosyasını yükle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>JSON Yükle</span>
+    </button>
+  </div>
+  <div class="fab-trigger-row">
+    <button id="fabMenuToggle" class="fab-menu-toggle" type="button" aria-expanded="false" aria-controls="fabActions" title="Araçlar Menüsü">
+      <svg id="fabMenuIconOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg>
+      <svg id="fabMenuIconClose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <button id="themeToggle" class="theme-toggle" type="button" title="Karanlık / Aydınlık Mod">🌙</button>
+  </div>
 </div>
 
 <div class="toolbar">
@@ -1632,6 +1672,33 @@
   }
 
   /* OLAY DİNLEYİCİLERİ */
+  const floatingControlsEl = document.getElementById("floatingControls");
+  const fabMenuToggleEl = document.getElementById("fabMenuToggle");
+  const fabIconOpenEl = document.getElementById("fabMenuIconOpen");
+  const fabIconCloseEl = document.getElementById("fabMenuIconClose");
+
+  function setFabMenuOpen(isOpen) {
+    floatingControlsEl.classList.toggle("open", isOpen);
+    fabMenuToggleEl.setAttribute("aria-expanded", String(isOpen));
+    fabIconOpenEl.style.display = isOpen ? "none" : "";
+    fabIconCloseEl.style.display = isOpen ? "" : "none";
+  }
+
+  fabMenuToggleEl.addEventListener("click", e => {
+    e.stopPropagation();
+    setFabMenuOpen(!floatingControlsEl.classList.contains("open"));
+  });
+
+  document.getElementById("fabActions").addEventListener("click", () => {
+    setFabMenuOpen(false);
+  });
+
+  document.addEventListener("click", e => {
+    if (floatingControlsEl.classList.contains("open") && !floatingControlsEl.contains(e.target)) {
+      setFabMenuOpen(false);
+    }
+  });
+
   document.getElementById("themeToggle").addEventListener("click", toggleTheme);
   document.getElementById("exportBtn").addEventListener("click", exportJSON);
   document.getElementById("importBtn").addEventListener("click", () => {
@@ -1734,6 +1801,7 @@
     if (e.key === "Escape") {
       closeResetModal();
       closeExcelModal();
+      setFabMenuOpen(false);
       if (currentFsArea !== null) closeFS();
     }
   });
