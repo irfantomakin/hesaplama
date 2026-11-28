@@ -354,8 +354,15 @@
     .fab-menu-toggle { display: flex; }
     .fab-btn { height: 40px; padding: 0 13px; font-size: 13px; }
     .theme-toggle { width: 42px; height: 42px; font-size: 18px; }
-    .time-input { width: 74px; font-size: 16px; }
-    .title-input { font-size: 13px; padding: 8px; }
+    body { padding: 8px 6px 82px 6px; }
+    .area { padding: 10px 8px; border-radius: 16px; }
+    .row { gap: 4px; padding: 5px 2px; }
+    .drag-handle { font-size: 15px; padding: 2px 1px; }
+    .idx { min-width: 20px; font-size: 11px; }
+    .done-btn { width: 26px; height: 28px; font-size: 13px; border-radius: 7px; }
+    .title-input { font-size: 11px; padding: 6px 5px; border-radius: 8px; letter-spacing: -0.25px; }
+    .time-input { width: 58px; font-size: 13px; padding: 6px 3px; border-radius: 8px; }
+    .move-btn, .icon-btn { width: 24px; height: 28px; font-size: 12px; border-radius: 7px; }
     #manualVal1, #manualVal2 { font-size: 40px; }
   }
   @keyframes fabPop { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -630,6 +637,7 @@
 
     reindexAllAreas(true);
     refreshAllTimeInputs();
+    fitAllTitleInputs();
     calculateTotals();
   }
 
@@ -941,6 +949,30 @@
     allTimeInputs = Array.from(document.querySelectorAll(".time-input"));
   }
 
+  function fitTitleInput(inp) {
+    if (!inp) return;
+    if (window.innerWidth > 900) {
+      inp.style.fontSize = "";
+      return;
+    }
+    const maxPx = 11;
+    const minPx = 6.5;
+    inp.style.fontSize = maxPx + "px";
+    if (!inp.value || inp.clientWidth === 0) return;
+
+    let size = maxPx;
+    while (inp.scrollWidth > inp.clientWidth + 1 && size > minPx) {
+      size = Math.round((size - 0.5) * 10) / 10;
+      inp.style.fontSize = size + "px";
+    }
+  }
+
+  function fitAllTitleInputs() {
+    requestAnimationFrame(() => {
+      document.querySelectorAll(".title-input").forEach(fitTitleInput);
+    });
+  }
+
   function insertRowAtTopOfArea2(row) {
     const area2 = document.getElementById("area2");
     const firstRow2 = area2.querySelector(".row");
@@ -1119,7 +1151,7 @@
       saveData();
     });
 
-    titleInp.addEventListener("input", () => { reindexAllAreas(true); saveData(); });
+    titleInp.addEventListener("input", () => { fitTitleInput(titleInp); reindexAllAreas(true); saveData(); });
     titleInp.addEventListener("keydown", e => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -1237,6 +1269,7 @@
     document.querySelector('[data-area="2"]').classList.toggle("active", isTab2);
     document.getElementById("tab1").classList.toggle("active", !isTab2);
     document.getElementById("tab2").classList.toggle("active", isTab2);
+    fitAllTitleInputs();
     if (shouldSave) saveData();
   }
 
@@ -1680,6 +1713,7 @@
       }
     });
     reindexAllAreas(false);
+    fitAllTitleInputs();
   }
 
   function applyExcelImport(mode) {
@@ -1873,6 +1907,7 @@
     }
   });
 
+  window.addEventListener("resize", fitAllTitleInputs);
   window.addEventListener("beforeunload", saveData);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") saveData();
@@ -1886,6 +1921,7 @@
   refreshAllTimeInputs();
   loadData();
   reindexAllAreas(true);
+  fitAllTitleInputs();
   calculateTotals();
   setInterval(calculateTotals, 1000);
 </script>
